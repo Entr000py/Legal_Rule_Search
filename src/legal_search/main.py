@@ -5,7 +5,7 @@ from typing import List
 import numpy as np
 from fastapi import FastAPI, Query
 from pydantic import BaseModel
-from pymilvus import connections, Collection
+from pymilvus import connections, Collection, utility
 from sentence_transformers import SentenceTransformer
 
 from .keyword_search import LegalSearchJSON
@@ -68,13 +68,22 @@ class HealthStatus(BaseModel):
 # 3. 健康检查
 @app.get("/health", response_model=HealthStatus)
 def health_check():
+    connected = False
+    loaded = False
     try:
-        _ = collection.is_empty  # 触发一次元数据拉取
-        loaded = collection.has_loaded
-        connected = True
+        # 确保连接存在
+        if not connections.has_connection("default"):
+            connections.connect("default", host=MILVUS_HOST, port=MILVUS_PORT)
+        # 判断集合是否存在来代表“连接已建立”
+        connected = bool(utility.has_collection(COLLECTION_NAME))
+        if connected:
+            # 访问轻量属性验证可用性，无需强制 load()
+            col = Collection(COLLECTION_NAME)
+            _ = col.is_empty
+            loaded = True
     except Exception:
-        loaded = False
         connected = False
+        loaded = False
     return HealthStatus(
         milvus_connected=connected,
         collection_loaded=loaded,
@@ -97,28 +106,44 @@ def search_legal(req: SearchRequest):
             data=[qv],
             anns_field="embedding",
             param={"metric_type": "IP", "params": {"ef": 64}},
-            limit=max(1, min(req.top_k, 50)),
+            # 扩大召回数量，便于后续去重后仍能满足 top_k
+            limit=max(1, min(req.top_k * 5, 200)),
             output_fields=["path", "text"],
         )
         output: List[SearchResult] = []
+        seen: set[tuple[str, str]] = set()
         for hit in results[0]:
             entity = hit.entity
+            path_val = entity.get("path", "")
+            text_val = entity.get("text", "")
+            key = (path_val, text_val)
+            if key in seen:
+                continue
+            seen.add(key)
             output.append(
                 SearchResult(
-                    path=entity.get("path", ""),
-                    text=entity.get("text", ""),
+                    path=path_val,
+                    text=text_val,
                     score=float(hit.distance),
                     source="vector",
                 )
             )
+            if len(output) >= req.top_k:
+                break
         # 关键词回退（可选）：若向量结果过少或分数过低
         if req.use_keyword_fallback and len(output) < req.top_k:
             kw = json_search.search(req.query)
             for item in kw:
+                path_val = item.get("path", "")
+                text_val = item.get("name", "")
+                key = (path_val, text_val)
+                if key in seen:
+                    continue
+                seen.add(key)
                 output.append(
                     SearchResult(
-                        path=item.get("path", ""),
-                        text=item.get("name", ""),
+                        path=path_val,
+                        text=text_val,
                         score=0.0,
                         source="keyword",
                     )

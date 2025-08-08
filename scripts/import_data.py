@@ -79,6 +79,18 @@ with open("data/legal_data.json", "r", encoding="utf-8") as f:
 root_nodes = data.get("root_nodes", data if isinstance(data, list) else [])
 flat_data = flatten_nodes(root_nodes)
 
+# 3.1 基于 (path, text) 去重，避免重复写入导致检索重复
+seen_pairs: set[tuple[str, str]] = set()
+deduped: List[Dict[str, str]] = []
+for item in flat_data:
+    key = (item.get("path", ""), item.get("text", ""))
+    if key in seen_pairs:
+        continue
+    seen_pairs.add(key)
+    deduped.append(item)
+flat_data = deduped
+print(f"去重后条目数: {len(flat_data)}")
+
 # 4. 文本向量化（归一化便于使用 IP 作为余弦相似度）
 model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
 texts = [item["text"] for item in flat_data]
