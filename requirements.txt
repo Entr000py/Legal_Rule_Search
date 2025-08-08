@@ -1,0 +1,24 @@
+# Web API
+fastapi>=0.110.0,<1.0.0
+uvicorn[standard]>=0.23.0
+
+# Milvus SDK
+pymilvus>=2.4.3
+
+# Embedding & NLP
+sentence-transformers>=2.2.2
+transformers>=4.39.0
+# PyTorch CPU (pip 将自动选择平台对应的轮子)
+torch>=2.1.0
+
+# Utils & Math
+numpy>=1.24.0
+scipy>=1.10.0
+scikit-learn>=1.2.0
+
+# Progress bar
+tqdm>=4.66.0
+
+# 类型与兼容
+pydantic>=2.0.0
+typing-extensions>=4.8.0

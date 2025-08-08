@@ -1,0 +1,32 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+
+# VCS
+.git
+.gitignore
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Large data/cache
+/root/.cache/
+**/.cache/
+**/cache/
+
+# Local env
+.env
+
+# Notebooks outputs
+*.ipynb_checkpoints/
+
+# Avoid copying large JSON if you prefer mounting at runtime (comment out to include)
+# legal_data.json
