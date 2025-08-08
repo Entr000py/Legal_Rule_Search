@@ -118,20 +118,14 @@ API 服务监听于 `http://localhost:8000`。
 curl http://localhost:8000/health
 ```
 
-#### 语义检索
+#### 语义检索(推荐)
 
 这是执行语义检索的核心接口。
 
 **请求 (`POST /search`)**:
 
 ```bash
-curl -X POST http://localhost:8000/search \
-  -H "Content-Type: application/json" \
-  -d "{ \
-    \"query\": \"合同解除的条件是什么？\", \
-    \"top_k\": 3, \
-    \"use_keyword_fallback\": true \
-  }"
+curl -sS -X POST "http://localhost:8000/search" -H "Content-Type: application/json" -d "{\"query\":\"劳务合同纠纷\",\"top_k\":3}"
 ```
 
 **响应**:
@@ -139,10 +133,22 @@ curl -X POST http://localhost:8000/search \
 ```json
 [
   {
-    "path": "合同、准合同纠纷/合同纠纷/",
-    "text": "合同解除",
-    "score": 0.83,
-    "source": "vector"
+  "path":"合同、准合同纠纷/合同纠纷/劳务合同纠纷",
+  "text":"劳务合同纠纷",
+  "score":1.0,
+  "source":"vector"
+  },
+  {
+  "path":"劳动争议、人事争议/劳动争议/劳动合同纠纷",
+  "text":"劳动合同纠纷",
+  "score":0.9918482303619385,
+  "source":"vector"
+  },
+  {
+  "path":"劳动争议、人事争议/劳动争议/劳动合同纠纷/劳务派遣合同纠纷",
+  "text":"劳务派遣合同纠纷",
+  "score":0.9818830490112305,
+  "source":"vector"
   }
 ]
 ```
