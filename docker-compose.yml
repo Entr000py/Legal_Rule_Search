@@ -75,4 +75,4 @@ services:
       - milvus
     ports:
       - "8000:8000"
-    command: python -m uvicorn src.legal_search.main:app --host 0.0.0.0 --port 8000 --workers 1
+    command: python -m uvicorn src.legal_search.main:app --host 0.0.0.0 --port 8000 --workers 2
