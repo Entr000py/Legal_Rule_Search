@@ -1,0 +1,54 @@
+[build-system]
+requires = [
+  "setuptools>=68",
+  "wheel",
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "legal-rule-search"
+version = "0.1.0"
+description = "FastAPI + Milvus powered legal rule search with semantic retrieval and keyword fallback."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [
+  { name = "Legal-Rule-Search Authors" }
+]
+keywords = ["fastapi", "milvus", "semantic-search", "nlp", "legal"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Framework :: FastAPI",
+]
+
+dependencies = [
+  "fastapi>=0.110.0,<1.0.0",
+  "uvicorn[standard]>=0.23.0",
+  "pymilvus>=2.4.3",
+  "sentence-transformers>=2.2.2",
+  "transformers>=4.39.0",
+  "torch>=2.1.0",
+  "numpy>=1.24.0",
+  "scipy>=1.10.0",
+  "scikit-learn>=1.2.0",
+  "tqdm>=4.66.0",
+  "pydantic>=2.0.0",
+  "typing-extensions>=4.8.0",
+  "orjson>=3.9.0",
+  "cachetools>=5.3.0",
+]
+
+[project.urls]
+Homepage = "https://example.com/legal-rule-search"
+Repository = "https://example.com/legal-rule-search/repo"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["legal_search*"]
+
