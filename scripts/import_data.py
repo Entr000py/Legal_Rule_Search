@@ -19,6 +19,7 @@ from tqdm import tqdm
 MILVUS_HOST = os.getenv("MILVUS_HOST", "localhost")
 MILVUS_PORT = os.getenv("MILVUS_PORT", "19530")
 
+
 def connect_with_retry(max_attempts: int = 60, wait_seconds: float = 2.0) -> None:
     last_err: Exception | None = None
     for _ in range(max_attempts):
@@ -29,6 +30,7 @@ def connect_with_retry(max_attempts: int = 60, wait_seconds: float = 2.0) -> Non
             last_err = e
             time.sleep(wait_seconds)
     raise RuntimeError(f"无法连接 Milvus {MILVUS_HOST}:{MILVUS_PORT}") from last_err
+
 
 connect_with_retry()
 
@@ -49,15 +51,8 @@ if not utility.has_collection(collection_name):
 else:
     collection = Collection(name=collection_name)
 
-# 2.1 创建向量索引（如不存在）
-existing_indexes = collection.indexes
-if not existing_indexes:
-    index_params = {
-        "index_type": "HNSW",
-        "metric_type": "IP",  # 使用内积作为相似度（配合向量归一化相当于余弦）
-        "params": {"M": 16, "efConstruction": 200},
-    }
-    collection.create_index(field_name="embedding", index_params=index_params)
+# 索引将在数据插入与 flush 完成后再创建，以提升批量写入性能
+
 
 # 3. 加载数据并扁平化
 def flatten_nodes(nodes: List[Dict]) -> List[Dict[str, str]]:
@@ -71,6 +66,7 @@ def flatten_nodes(nodes: List[Dict]) -> List[Dict[str, str]]:
         if children:
             flat.extend(flatten_nodes(children))
     return flat
+
 
 with open("data/legal_data.json", "r", encoding="utf-8") as f:
     data = json.load(f)
@@ -91,18 +87,26 @@ for item in flat_data:
 flat_data = deduped
 print(f"去重后条目数: {len(flat_data)}")
 
-# 4. 文本向量化（归一化便于使用 IP 作为余弦相似度）
+
+# 4. 文本向量化（直接归一化并返回 numpy）
 model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
+# 限制序列长度以降低编码成本（可通过环境变量覆盖）
+try:
+    model.max_seq_length = int(os.getenv("MAX_SEQ_LENGTH", "128"))
+except Exception:
+    pass
+
 texts = [item["text"] for item in flat_data]
 paths = [item["path"] for item in flat_data]
 
-def l2_normalize(vectors: np.ndarray) -> np.ndarray:
-    norms = np.linalg.norm(vectors, axis=1, keepdims=True)
-    norms[norms == 0] = 1.0
-    return vectors / norms
+embeddings = model.encode(
+    texts,
+    show_progress_bar=True,
+    batch_size=256,
+    normalize_embeddings=True,
+    convert_to_numpy=True,
+).astype(np.float32, copy=False)
 
-embeddings = model.encode(texts, show_progress_bar=True, batch_size=256)
-embeddings = l2_normalize(np.asarray(embeddings, dtype=np.float32))
 
 # 5. 插入数据（分批）
 BATCH = 2000
@@ -119,5 +123,16 @@ for start in tqdm(range(0, total, BATCH), desc="插入向量"):
     inserted += end - start
 
 collection.flush()
+
+# 2.1 现在再创建向量索引（如不存在），避免边插入边建索引导致写入缓慢
+if not collection.indexes:
+    index_params = {
+        "index_type": "HNSW",
+        "metric_type": "IP",
+        "params": {"M": 16, "efConstruction": 200},
+    }
+    collection.create_index(field_name="embedding", index_params=index_params)
+
 collection.load()
-print(f"已插入 {inserted} / {total} 条数据到 Milvus（集合: {collection_name}）。")
+print(f"已插入 {inserted} / {total} 条数据到 Milvus（集合 {collection_name}）")
+
